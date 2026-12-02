@@ -7,8 +7,6 @@
 #include <iostream>
 #include <map>
 
-#include "ranking/buckets.h"
-
 struct timed_edge;
 
 struct sg_edge {
@@ -88,7 +86,6 @@ public:
     int shed_count = 0;
 
     std::unordered_map<long long, std::vector<std::pair<long long, sg_edge *> > > adjacency_list;
-    std::unordered_map<long long, std::vector<std::pair<long long, sg_edge *> > > reverse_adjacency_list; // dst -> [(src, edge*), ...]
 
     double edge_num = 0; // number of edges in the window
     int EINIT_count = 0;
@@ -102,12 +99,6 @@ public:
     std::unordered_map<long long, int> in_degree;
     std::unordered_map<long long, int> out_degree;
     double vertex_num = 0; // number of vertices in the window
-
-    // Lookup from the edge_id to the edge in the adjacency list
-    std::unordered_map<long long, sg_edge *> edge_id_to_edge;
-
-    // edge_id -> (src, dst)
-    std::unordered_map<long long, std::pair<long long, long long> > edge_endpoints;
 
     explicit streaming_graph(const std::vector<long long>& initial_transitions_) {
         for (const auto label : initial_transitions_) {
@@ -189,18 +180,12 @@ public:
         if (is_initial_transition(label)) EINIT_count++;
 
         auto *edge = new sg_edge(edge_id, from, to, label, timestamp, expiration_time);
-        edge_id_to_edge[edge_id] = edge;
 
         // Add the edge to the adjacency list if it doesn't exist
         if (adjacency_list[from].empty()) {
             adjacency_list[from] = std::vector<std::pair<long long, sg_edge *> >();
         }
         adjacency_list.at(from).emplace_back(to, edge);
-        if (reverse_adjacency_list[to].empty()) {
-            reverse_adjacency_list[to] = std::vector<std::pair<long long, sg_edge *> >();
-        }
-        reverse_adjacency_list[to].emplace_back(from, edge);
-
         if (out_degree.find(from) == out_degree.end()) {
             out_degree[from] = 0;
             if (in_degree.find(from) == in_degree.end()) {
@@ -219,8 +204,6 @@ public:
         in_degree[to]++;
 
         // Store edge endpoints for future rank updates
-        edge_endpoints[edge_id] = {from, to};
-
         return edge;
     }
 
@@ -232,21 +215,6 @@ public:
         auto &edges = adjacency_list[from];
         for (auto it = edges.begin(); it != edges.end(); ++it) {
             if (sg_edge *edge = it->second; it->first == to && edge->label == label) {
-
-                // Remove from edge_id_to_edge map
-                edge_id_to_edge.erase(edge->id);
-
-                // Remove from reverse adjacency list
-                if (auto rit = reverse_adjacency_list.find(to); rit != reverse_adjacency_list.end()) {
-                    auto& rev = rit->second;
-                    for (auto rj = rev.begin(); rj != rev.end(); ++rj) {
-                        if (rj->second == edge) {
-                            rev.erase(rj);
-                            break;
-                        }
-                    }
-                    if (rev.empty()) reverse_adjacency_list.erase(rit);
-                }
 
                 // Remove the edge from the adjacency list
                 bool should_erase_from = false;
@@ -339,16 +307,6 @@ public:
         for (auto& [to, edge] : it->second)
             sucs.emplace_back(edge);
         return sucs;
-    }
-
-    // return all edges pointing TO d: each edge has edge->s = predecessor, edge->d = d
-    std::vector<sg_edge*> get_all_pred_ptrs(long long d) {
-        std::vector<sg_edge*> preds;
-        auto it = reverse_adjacency_list.find(d);
-        if (it == reverse_adjacency_list.end()) return preds;
-        for (auto& [from, edge] : it->second)
-            preds.emplace_back(edge);
-        return preds;
     }
 
     void shift_timed_edge(timed_edge *to_insert, timed_edge *target) {

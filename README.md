@@ -43,11 +43,10 @@ The LDBC (Linked Data Benchmark Council) schema is a standard for representing a
 - `code/main.cpp`: program setup, filtered stream loop, mode dispatch, and CSV output.
 - `code/source/fsa.h`: built-in RPQ automata selected by `query_type`.
 - `code/source/query_processor.h`: common query-processor interface and the S-PATH/LM-SRPQ factory.
-- `code/source/S-PATH.h`: prefix-spanning-tree RPQ maintenance, including explicit repair after mid-window edge shedding.
+- `code/source/S-PATH.h`: prefix-spanning-tree RPQ maintenance and ordered window expiration.
 - `code/source/LM-SRPQ.h`: landmark-aware RPQ maintenance and dynamic landmark selection.
-- `code/source/streaming_graph.h`: active graph, forward and reverse adjacency lists, edge-ID index, degree counters, and timestamp-ordered edge list.
-- `code/source/modes/`: fixed/adaptive sliding windows, probabilistic load shedding, ranked shedding, and the experimental ADWIN handler.
-- `code/source/ranking/`: rank buckets used by ranked shedding.
+- `code/source/streaming_graph.h`: active graph, forward adjacency lists, degree counters, and timestamp-ordered edge list.
+- `code/source/modes/`: fixed/adaptive sliding windows, probabilistic load shedding, and the experimental ADWIN handler.
 - `code/dataset/`: input streams, preprocessing utilities, and dataset plots.
 - `code/benchmark/config/`: benchmark configurations grouped by experiment.
 - `code/benchmark/results/`: retained CSV results and generated figures.
@@ -136,7 +135,6 @@ output_folder=results/ldbc_q5
 | `normalization_horizon` | Integer | Optional, modes `11`–`15` | Rolling min/max horizon for raw-cost normalization. `0` (default) uses all observed history. |
 | `granularity` | Float | Modes `3`, `4` | Required and included in the output filename. The current controllers do not otherwise use this value. |
 | `max_shed` | Float | Modes `3`, `4` | Maximum probability for adaptive shedding in mode `3`; fixed shedding probability in mode `4`. Configurations use fractions such as `0.08`. |
-| `l_max` | Float | Mode `5` | Required by the parser and printed at startup. See the mode `5` limitation below. |
 | `output_folder` | Path | Optional | Destination for generated CSV files; defaults to `results`. |
 
 The parser does not comprehensively validate positive sizes, positive slides, label count, probability bounds, or the existence of every core key. Use the constraints above when producing configurations.
@@ -154,7 +152,6 @@ The parser does not comprehensively validate positive sizes, positive slides, la
 | `2` | `adwin` | ADWIN over a normalized graph-cost signal. | Experimental; incomplete through `main_exe` |
 | `3` | `lshed_prob` | Random pre-insertion shedding with an adaptive probability. | Active |
 | `4` | `lshed_random` | Random pre-insertion shedding with fixed probability `max_shed`. | Active |
-| `5` | `lshed_darling` | Degree-ranked mid-window shedding. | Experimental; incomplete budget wiring |
 
 Here `E` is the active edge count, `V` is the active vertex count, and `E_init` counts active edges whose labels leave the automaton's initial state.
 
@@ -162,16 +159,14 @@ For modes `11`–`15`, the selected raw cost is min/max normalized over either a
 
 Mode `3` applies the mode `11` estimator at window eviction, adds the signed normalized-cost change to `p_shed`, and clamps the probability to `[0, max_shed]`. Mode `4` independently drops each eligible incoming edge with probability `max_shed`.
 
-Mode `2` is not currently usable as a supported command-line configuration: `min_size` is only read for modes `10`–`15`, while ADWIN derives `delta` from `min_size`, and the handler still writes through the disabled tuple-output stream. Mode `5` parses `l_max`, but `main.cpp` does not copy it into the handler's latency-budget field. Treat both modes as implementation prototypes until those paths are completed.
+Mode `2` is not currently usable as a supported command-line configuration: `min_size` is only read for modes `10`–`15`, while ADWIN derives `delta` from `min_size`, and the handler still writes through the disabled tuple-output stream.
 
 ## Path algorithms
 
 | `path_algorithm` | Name | Current behavior |
 |---:|---|---|
-| `1` | S-PATH | Maintains prefix spanning trees over the product graph. On ranked mid-window deletion, it searches the reverse adjacency list for a surviving parent and removes a subtree only when reconnection fails. |
+| `1` | S-PATH | Maintains prefix spanning trees over the product graph. |
 | `2` | LM-SRPQ | Maintains ordinary and landmark trees. Normal expiration is followed by dynamic landmark selection with candidate rate `0.2` and benefit threshold `1.5`. |
-
-LM-SRPQ has no dedicated mid-window `shed_edges` implementation. Its adapter currently passes explicitly deleted edges to the ordinary expiration routine with cutoff `0`; it does not run dynamic landmark selection from that shedding callback.
 
 ## Supported queries
 
@@ -205,7 +200,7 @@ For fully named modes, the base filename is:
 {dataset}_{query_type}_{size}_{slide}_{mode_tag}_{path_algorithm}_{param1}_{param2}
 ```
 
-`dataset` is the name of the input file's parent directory, such as `ldbc` or `so`. The final parameters are `0_0` for mode `10`, `{min_size}_{max_size}` for modes `11`–`15`, and rounded whole percentages `{granularity}_{max_shed}` for modes `3` and `4`. Modes `2` and `5` do not currently construct a base filename and therefore write generic names beginning with `_`; repeated runs can overwrite each other.
+`dataset` is the name of the input file's parent directory, such as `ldbc` or `so`. The final parameters are `0_0` for mode `10`, `{min_size}_{max_size}` for modes `11`–`15`, and rounded whole percentages `{granularity}_{max_shed}` for modes `3` and `4`. Mode `2` writes generic names beginning with `_`, so repeated runs can overwrite each other.
 
 ### Summary results
 

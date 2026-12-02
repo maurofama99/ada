@@ -71,11 +71,7 @@ int main(int argc, char *argv[]) {
 
     // Create mode handler using factory
     double delta = 1.0 / static_cast<double>(config.min_size);
-    long long labels_size = *std::max_element(config.labels.begin(), config.labels.end());
-    auto mode_handler = ModeFactory::create_mode_handler(config.mode, delta, labels_size);
-    ctx.cumulative_processing_time_type.resize(labels_size + 1, 0.0);
-    ctx.processed_elements_type.resize(labels_size + 1, 0);
-    ctx.input_rate_type.resize(labels_size + 1, 0.0);
+    auto mode_handler = ModeFactory::create_mode_handler(config.mode, delta);
 
     std::string mode;
     switch (config.mode) {
@@ -126,12 +122,6 @@ int main(int argc, char *argv[]) {
             cout << "Load shedding mode activated." << endl;
             cout << "Window size: " << config.size << endl;
             cout << "Window slide: " << config.slide << endl;
-            break;
-        case 5: mode = "lshed_darling";
-            cout << "Load shedding mode activated." << endl;
-            cout << "Window size: " << config.size << endl;
-            cout << "Window slide: " << config.slide << endl;
-            cout << "Max latency: " << config.l_max << endl;
             break;
         default:
             cerr << "ERROR: Unknown mode" << endl;
@@ -253,11 +243,6 @@ int main(int argc, char *argv[]) {
             cumulative_processing_time += processing_time_used;
             ctx.average_processing_time = cumulative_processing_time / static_cast<double>(elements_processed);
         } else ctx.sg->shed_count++;
-
-        // compute metrics per type
-        ctx.cumulative_processing_time_type[l] += processing_time_used;
-        ctx.processed_elements_type[l]++;
-        ctx.input_rate_type[l] = ctx.processed_elements_type[l] / static_cast<double>(clock() - start);
 
         if (elements_processed % checkpoint == 0) {
             printf("processed edges: %d\n", elements_processed);

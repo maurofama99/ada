@@ -91,7 +91,6 @@ def generate_config_files(
         min_size_slide_multipliers=None,  # Used by algorithm 11, e.g. [15, 16, 17].
         prob_load_shedding_percentages=None,    # Used by algorithm 3, e.g. [6, 8].
         random_load_shedding_percentages=None,  # Used by algorithm 4, e.g. [10, 15].
-        l_max=-1.0,                     # usato da algoritmo 5
 ):
     if min_size_slide_multipliers is None:
         min_size_slide_multipliers = []
@@ -186,17 +185,6 @@ def generate_config_files(
                         with open(config_filepath, "w") as config_file:
                             config_file.write(config_content)
                         print(f"Generated {config_filepath}")
-
-                elif algorithm == 5:
-                    config_content = base + f"l_max={l_max}\n"
-                    config_filename = (
-                        f"config_a{algorithm}_S{size}_s{slide}_q{query_type}"
-                        f"_p{path_algorithm}_l{l_max}.txt"
-                    )
-                    config_filepath = os.path.join(out_dir, config_filename)
-                    with open(config_filepath, "w") as config_file:
-                        config_file.write(config_content)
-                    print(f"Generated {config_filepath}")
 
                 else:
                     print(f"Unsupported algorithm for configuration generation: {algorithm}")

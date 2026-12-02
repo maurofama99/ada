@@ -21,7 +21,6 @@ typedef struct Config {
     std::vector<long long> labels;
     int max_size{};
     int min_size{};
-    double l_max{};
     int path_algorithm{};
     double granularity{};
     double max_shed{};
@@ -54,6 +53,10 @@ inline config readConfig(const std::string &filename) {
     // Convert values from the map
     config.input_data_path = configMap["input_data_path"];
     config.mode = std::stoi(configMap["mode"]);
+    if (config.mode == 5) {
+        std::cerr << "Mode 5 (ranked mid-window shedding) has been removed." << std::endl;
+        exit(4);
+    }
     config.size = std::stoi(configMap["size"]);
     config.slide = std::stoi(configMap["slide"]);
     config.query_type = std::stoi(configMap["query_type"]);
@@ -118,16 +121,6 @@ inline config readConfig(const std::string &filename) {
     } else {
         config.granularity = 0;
         config.max_shed = 0;
-    }
-
-    if (config.mode == 5) {
-        if (configMap.find("l_max") == configMap.end()) {
-            std::cerr << "Error: l_max should be set" << std::endl;
-            exit(1);
-        }
-        config.l_max = std::stod(configMap["l_max"]);
-    } else {
-        config.l_max = -1;
     }
 
     return config;
@@ -240,7 +233,6 @@ struct ModeContext {
     double max_shed;
 
     double average_processing_time = 0.0;
-    double latency_max;
 
     // Other
     int total_elements_count = 0;
@@ -254,10 +246,6 @@ struct ModeContext {
 
     std::vector<Slide> slides;
     long long current_slide_open = -1; // t_open of the active slide
-
-    vector<double> cumulative_processing_time_type;
-    vector<double> processed_elements_type;
-    vector<double> input_rate_type;
 
 };
 

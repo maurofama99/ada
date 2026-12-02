@@ -10,15 +10,15 @@
 
 class ModeFactory {
 public:
-    static std::unique_ptr<ModeHandler> create_mode_handler(const int mode, const double delta, const size_t labels_size) {
+    static std::unique_ptr<ModeHandler> create_mode_handler(const int mode, const double delta) {
         if (mode >= 10) {
             return std::make_unique<SlidingWindowMode>();
         }
         if (mode == 2) {
             return std::make_unique<AdwinMode>(delta);
         }
-        if (mode == 3 || mode == 4 || mode == 5) {
-            return std::make_unique<LoadSheddingMode>(labels_size);
+        if (mode == 3 || mode == 4) {
+            return std::make_unique<LoadSheddingMode>();
         }
         std::cerr << "unknown mode" << std::endl;
         exit(4);
